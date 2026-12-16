@@ -104,6 +104,22 @@
       animation: pulseRing 1.6s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
     }
   </style>
+  <!-- Firebase Realtime Database (Compat SDK) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyCCPjYYvxtshuga5nEjcge_JzkJSi_woFc",
+      authDomain: "tklam-66b7b.firebaseapp.com",
+      databaseURL: "https://tklam-66b7b-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "tklam-66b7b",
+      storageBucket: "tklam-66b7b.firebasestorage.app",
+      messagingSenderId: "189201639537",
+      appId: "1:189201639537:web:d09aae39ed0045dee293d0"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+  </script>
 </head>
 <body class="bg-canvas text-slate-800 dark:bg-navy-950 dark:text-slate-100 transition-colors duration-300 min-h-screen flex flex-col">
 
@@ -775,18 +791,34 @@
       };
     }
 
-    let appState = loadState();
-    function loadState() {
-      try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) return JSON.parse(saved);
-      } catch (e) {}
-      const init = getInitialData();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(init));
-      return init;
-    }
+    let appState = getInitialData();
+
     function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      db.ref('goodcode_clinic').set(appState)
+        .catch(err => console.error('Firebase Save Error:', err));
+    }
+
+    function startFirebaseSync() {
+      db.ref('goodcode_clinic').on('value', (snapshot) => {
+        const remoteData = snapshot.val();
+        if (!remoteData) {
+          saveState();
+          return;
+        }
+        if (!remoteData.appointments) remoteData.appointments = [];
+        appState = remoteData;
+
+        const activeSec = document.querySelector('.page-section.active');
+        if (activeSec) {
+          const id = activeSec.id.replace('page-', '');
+          if (id === 'home') renderHomePage();
+          if (id === 'specialties') renderSpecialtiesPage();
+          if (id === 'booking' && bookingDraft.step === 2) renderBookingSlots();
+          if (id === 'queue' && document.getElementById('queue-doctor-select').value) {
+            searchLiveQueue(true);
+          }
+        }
+      });
     }
 
     function formatYER(num) {
@@ -833,21 +865,6 @@
       lastCreatedDoctorId: null
     };
     let currentSpecialtyFilter = 'all';
-
-    // Real-time cross-tab synchronization with admin.html
-    window.addEventListener('storage', (e) => {
-      if (e.key === STORAGE_KEY) {
-        appState = loadState();
-        const activeSec = document.querySelector('.page-section.active');
-        if (activeSec) {
-          const id = activeSec.id.replace('page-', '');
-          if (id === 'home') renderHomePage();
-          if (id === 'specialties') renderSpecialtiesPage();
-          if (id === 'booking' && bookingDraft.step === 2) renderBookingSlots();
-          if (id === 'queue' && document.getElementById('queue-doctor-select').value) searchLiveQueue(true);
-        }
-      }
-    });
 
     function initTheme() {
       if (localStorage.getItem('goodcode_theme') === 'dark') {
@@ -1426,6 +1443,7 @@
     window.addEventListener('DOMContentLoaded', () => {
       initTheme();
       navigateTo('home');
+      startFirebaseSync();
     });
   </script>
 </body>
