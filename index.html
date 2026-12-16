@@ -679,6 +679,51 @@
 
   </main>
 
+  <!-- ==================== AI TRIAGE ASSISTANT (FLOATING BUTTON + MODAL) ==================== -->
+  <button onclick="openTriageModal()" title="المساعد الذكي لاختيار التخصص" class="fixed bottom-6 right-5 z-40 px-4 py-3.5 rounded-full bg-medical-gradient text-white font-extrabold shadow-luxury hover:scale-105 active:scale-95 transition-all flex items-center gap-2 text-xs sm:text-sm">
+    <span class="text-lg">🤖</span>
+    <span>المساعد الذكي</span>
+  </button>
+
+  <div id="triage-modal" class="hidden fixed inset-0 z-50 bg-navy-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-navy-800 border border-slate-200 dark:border-slate-700 rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-luxury space-y-5 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-2xl bg-medical-gradient flex items-center justify-center text-xl shadow-teal-glow">🤖</div>
+          <div>
+            <h3 class="text-base sm:text-lg font-black text-navy-900 dark:text-white">المساعد الطبي الذكي</h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">صف ما تشعر به وسأوجهك للتخصص والطبيب المناسب فوراً</p>
+          </div>
+        </div>
+        <button onclick="closeTriageModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-rose-500 font-bold text-lg">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <label class="block text-xs font-bold text-slate-600 dark:text-slate-300">اكتب الأعراض بكلماتك العادية:</label>
+        <textarea id="triage-symptom-input" rows="3" placeholder="مثال: لدي ألم شديد في الضرس العلوي عند شرب الماء البارد... أو طفلي يعاني من حرارة وكحة منذ أمس..." class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-slate-700 text-sm font-medium focus:border-tealmed-600 focus:outline-none resize-none"></textarea>
+
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" onclick="fillTriageExample('ألم شديد في الضرس وتورم في اللثة')" class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-navy-950 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-tealmed-500/15 transition">🦷 ألم ضرس</button>
+          <button type="button" onclick="fillTriageExample('ابني عمره 4 سنوات عنده حرارة وكحة')" class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-navy-950 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-tealmed-500/15 transition">👶 حرارة طفل</button>
+          <button type="button" onclick="fillTriageExample('دوخة وخفقان في القلب وضيق نفس')" class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-navy-950 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-tealmed-500/15 transition">❤️ خفقان ودوخة</button>
+          <button type="button" onclick="fillTriageExample('ألم في الركبة وأسفل الظهر عند المشي')" class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-navy-950 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-tealmed-500/15 transition">🦴 ألم ركبة وظهر</button>
+        </div>
+
+        <button id="triage-submit-btn" onclick="runAITriage()" class="w-full py-3.5 rounded-2xl bg-medical-gradient text-white font-extrabold text-sm shadow-teal-glow hover:opacity-95 transition flex items-center justify-center gap-2">
+          <span>✨ تحليل الأعراض وتوجيهي للتخصص</span>
+        </button>
+      </div>
+
+      <!-- Result Box -->
+      <div id="triage-result-box" class="hidden rounded-2xl bg-slate-50 dark:bg-navy-950/80 border border-tealmed-500/40 p-4 space-y-3">
+      </div>
+
+      <p class="text-[10px] text-slate-400 text-center leading-relaxed">
+        تنبيه: هذا المساعد يقدم توجيهاً أولياً لاختيار العيادة المناسبة فقط ولا يُغني عن التشخيص الطبي المباشر. في الحالات الطارئة توجه فوراً للطوارئ.
+      </p>
+    </div>
+  </div>
+
   <!-- ==================== TOAST NOTIFICATION ==================== -->
   <div id="toast-container" class="fixed bottom-5 left-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
@@ -694,6 +739,9 @@
   <script>
 
     const STORAGE_KEY = 'goodcode_clinic_v2';
+    // ضع مفتاح Gemini API الخاص بك من Google AI Studio هنا لتفعيل الذكاء الاصطناعي السحابي
+    // إذا بقي فارغاً سيعمل المساعد الذكي تلقائياً بالمحرك المحلي المدمج بدون توقف
+    const GEMINI_API_KEY = '';
 
     function getTodayDate() {
       const d = new Date();
@@ -1408,12 +1456,12 @@
       const sameDocQueue = docApts.filter(a => a.status === 'in_progress' || a.status === 'arrived' || a.status === 'waiting');
       const myIndex = sameDocQueue.findIndex(a => a.id === apt.id);
       const ahead = apt.status === 'completed' || apt.status === 'in_progress' ? 0 : Math.max(0, myIndex);
-      const estWait = ahead * ((doc ? doc.duration : 20) + appState.clinic.bufferMinutes);
+      const smartPred = predictSmartWaitTime(doc, apt, sameDocQueue, ahead);
 
       document.getElementById('qres-name').textContent = `${apt.patientName} (#${apt.id})`;
-      document.getElementById('qres-meta').textContent = `${doc ? doc.name : ''} • ${sp ? sp.name : ''} • الموعد: ${apt.timeSlot}`;
+      document.getElementById('qres-meta').textContent = `${doc ? doc.name : ''} • ${sp ? sp.name : ''} • الموعد: ${apt.timeSlot}${smartPred.etaClock ? ' • الدخول المتوقع: ' + smartPred.etaClock : ''}`;
       document.getElementById('qres-ahead').textContent = ahead;
-      document.getElementById('qres-wait').textContent = `${estWait} د`;
+      document.getElementById('qres-wait').textContent = `${smartPred.minutes} د`;
 
       const statusOrder = { waiting: 1, arrived: 2, in_progress: 3, completed: 4 };
       const currentIdx = statusOrder[apt.status] ?? 1;
@@ -1438,6 +1486,163 @@
       }).join('');
 
       box.classList.remove('hidden');
+    }
+
+    // ==================== SMART WAIT-TIME PREDICTOR (BACKGROUND) ====================
+    function predictSmartWaitTime(doc, apt, sameDocQueue, ahead) {
+      if (apt.status === 'completed' || apt.status === 'in_progress') {
+        return { minutes: 0, etaClock: '' };
+      }
+      const buffer = Number(appState.clinic.bufferMinutes || 10);
+      const stats = (appState.doctorStats && doc && appState.doctorStats[doc.id]) ? appState.doctorStats[doc.id] : null;
+      // استخدام متوسط مدة الجلسات الحقيقي المسجل في الخلفية إن وجد، وإلا مدة الطبيب الافتراضية
+      const learnedDuration = (stats && stats.avgDuration) ? Number(stats.avgDuration) : Number(doc ? doc.duration : 20);
+      const manualDelay = (appState.doctorDelays && doc && appState.doctorDelays[doc.id]) ? Number(appState.doctorDelays[doc.id]) : 0;
+
+      // حساب أي تجاوز وقت حي للمريض الموجود حالياً داخل الغرفة
+      let liveOverrun = 0;
+      const currentInRoom = sameDocQueue.find(a => a.status === 'in_progress');
+      if (currentInRoom && currentInRoom.startedAt) {
+        const elapsedMin = Math.floor((Date.now() - Number(currentInRoom.startedAt)) / 60000);
+        if (elapsedMin > learnedDuration) {
+          liveOverrun = Math.min(45, elapsedMin - learnedDuration);
+        }
+      }
+
+      const minutes = Math.max(0, Math.round(ahead * (learnedDuration + buffer) + liveOverrun + manualDelay));
+      const etaDate = new Date(Date.now() + minutes * 60000);
+      const etaClock = `${String(etaDate.getHours()).padStart(2, '0')}:${String(etaDate.getMinutes()).padStart(2, '0')}`;
+      return { minutes, etaClock };
+    }
+
+    // ==================== AI TRIAGE ASSISTANT ====================
+    function openTriageModal() {
+      document.getElementById('triage-modal').classList.remove('hidden');
+      document.getElementById('triage-symptom-input').focus();
+    }
+    function closeTriageModal() {
+      document.getElementById('triage-modal').classList.add('hidden');
+    }
+    function fillTriageExample(text) {
+      document.getElementById('triage-symptom-input').value = text;
+    }
+
+    function localSymptomFallback(text) {
+      const t = text.toLowerCase();
+      const rules = [
+        { id: 'sp_dental', keys: ['ضرس', 'سن', 'أسنان', 'اسنان', 'لثة', 'لثه', 'تقويم', 'عصب', 'فم', 'تسوس'] },
+        { id: 'sp_peds', keys: ['طفل', 'ابني', 'بنتي', 'رضيع', 'مولود', 'تطعيم', 'أطفال', 'اطفال', 'صغير'] },
+        { id: 'sp_obgyn', keys: ['حمل', 'حامل', 'ولادة', 'دورة', 'نساء', 'رحم', 'جنين', 'سونار حمل'] },
+        { id: 'sp_ortho', keys: ['عظم', 'عظام', 'ركبة', 'ركبه', 'مفصل', 'مفاصل', 'كسر', 'ظهر', 'عمود', 'انزلاق', 'كتف'] },
+        { id: 'sp_derm', keys: ['جلد', 'بشرة', 'بشره', 'حكة', 'حكه', 'طفح', 'حبوب', 'شعر', 'ليزر', 'حساسية جلد', 'اكزيما'] },
+        { id: 'sp_eye', keys: ['عين', 'عيون', 'نظر', 'رؤية', 'رؤيه', 'دموع', 'احمرار العين', 'نظارة'] },
+        { id: 'sp_ent', keys: ['أذن', 'اذن', 'أنف', 'انف', 'حنجرة', 'حنجره', 'لوز', 'جيوب', 'سمع', 'زكام', 'حلق'] },
+        { id: 'sp_cardio', keys: ['قلب', 'صدر', 'خفقان', 'ضغط', 'سكر', 'سكري', 'باطنية', 'باطنيه', 'معدة', 'معده', 'قولون', 'دوخة', 'ضيق نفس'] },
+        { id: 'sp_lab', keys: ['تحليل', 'تحاليل', 'فحص دم', 'مختبر', 'هرمون', 'فيتامين'] },
+        { id: 'sp_radio', keys: ['أشعة', 'اشعة', 'اشعه', 'سونار', 'تصوير', 'رنين'] },
+        { id: 'sp_physio', keys: ['علاج طبيعي', 'تأهيل', 'تاهيل', 'شد عضلي', 'رقبة', 'رقبه', 'جلسات طبيعي'] },
+        { id: 'sp_gp', keys: ['جرح', 'طوارئ', 'حرق', 'إسعاف', 'اسعاف', 'تضميد', 'فحص عام', 'حرارة', 'سخونة', 'صداع', 'كحة', 'كحه'] }
+      ];
+      for (const r of rules) {
+        if (r.keys.some(k => t.includes(k))) {
+          return {
+            specialtyId: r.id,
+            reason: 'بناءً على الأعراض التي ذكرتها، هذا هو التخصص الأنسب لفحص حالتك بدقة في عيادة قود كود.',
+            tip: 'يُفضل إحضار أي تقارير أو أدوية سابقة معك عند حضورك للعيادة.'
+          };
+        }
+      }
+      return {
+        specialtyId: 'sp_gp',
+        reason: 'ننصح بالبدء بقسم الطب العام لإجراء فحص أولي شامل وتوجيهك بدقة إذا احتجت لتخصص فرعي.',
+        tip: 'سجّل موعدك الآن لتدخل مباشرة دون انتظار.'
+      };
+    }
+
+    async function runAITriage() {
+      const input = document.getElementById('triage-symptom-input').value.trim();
+      const btn = document.getElementById('triage-submit-btn');
+      const box = document.getElementById('triage-result-box');
+
+      if (!input || input.length < 4) {
+        showToast('يرجى كتابة وصف مختصر للأعراض أولاً', 'error');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerHTML = '<span>⏳ جاري التحليل الذكي...</span>';
+
+      let recommendation = null;
+      let usedGemini = false;
+
+      if (GEMINI_API_KEY && GEMINI_API_KEY.trim().length > 10) {
+        try {
+          const specsSummary = appState.specialties.map(s => `${s.id}: ${s.name}`).join('\n');
+          const prompt = `أنت مساعد توجيه طبي لعيادة قود كود. اقرأ شكوى المريض واختر أنسب تخصص من القائمة التالية فقط، وأرجع JSON صالح بدون أي نص إضافي بالشكل التالي:
+{"specialtyId":"...","reason":"سبب مختصر وواضح بالعربية في جملة واحدة","tip":"نصيحة تحضيرية سريعة قبل الزيارة"}
+
+قائمة التخصصات المتاحة:
+${specsSummary}
+
+شكوى المريض: "${input}"`;
+
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY.trim()}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
+            })
+          });
+
+          if (res.ok) {
+            const data = await res.json();
+            const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            const parsed = JSON.parse(rawText);
+            if (parsed && parsed.specialtyId && appState.specialties.some(s => s.id === parsed.specialtyId)) {
+              recommendation = parsed;
+              usedGemini = true;
+            }
+          }
+        } catch (err) {
+          console.warn('Gemini fallback triggered:', err);
+        }
+      }
+
+      if (!recommendation) {
+        recommendation = localSymptomFallback(input);
+      }
+
+      const sp = appState.specialties.find(s => s.id === recommendation.specialtyId) || appState.specialties[0];
+      const docs = appState.doctors.filter(d => d.specialtyId === sp.id);
+      const doc = docs[0] || appState.doctors[0];
+
+      box.innerHTML = `
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold text-tealmed-600 dark:text-gold-400">
+            ${usedGemini ? '✨ توجيه ذكي عبر Gemini AI' : '🤖 التوجيه الذكي الفوري'}
+          </span>
+          <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[10px] font-extrabold">متاح للحجز</span>
+        </div>
+        <div class="flex items-center gap-3 pt-1">
+          <div class="w-12 h-12 rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-2xl shrink-0">${sp.icon}</div>
+          <div>
+            <h4 class="text-sm sm:text-base font-black text-navy-900 dark:text-white">${sp.name}</h4>
+            <p class="text-xs font-bold text-slate-600 dark:text-slate-300">الطبيب المقترح: ${doc.name} (${formatYER(doc.fee)})</p>
+          </div>
+        </div>
+        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed bg-white dark:bg-navy-900 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700">
+          ${recommendation.reason}
+          ${recommendation.tip ? '<br/><span class="text-tealmed-600 dark:text-gold-400 font-bold">💡 ' + recommendation.tip + '</span>' : ''}
+        </p>
+        <button onclick="closeTriageModal(); startBookingWithDoctor('${sp.id}', '${doc.id}')" class="w-full py-3 rounded-xl bg-medical-gradient text-white font-extrabold text-xs sm:text-sm shadow-teal-glow hover:opacity-95 transition">
+          احجز الآن عند ${doc.name} ←
+        </button>
+      `;
+      box.classList.remove('hidden');
+
+      btn.disabled = false;
+      btn.innerHTML = '<span>✨ تحليل الأعراض وتوجيهي للتخصص</span>';
     }
 
     window.addEventListener('DOMContentLoaded', () => {
