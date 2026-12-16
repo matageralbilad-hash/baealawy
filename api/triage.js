@@ -3,7 +3,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) {
     return res.status(500).json({ error: 'GEMINI_API_KEY is not configured in Vercel Environment Variables' });
   }
@@ -49,31 +49,70 @@ ${specsList}
 
 شكوى المريض: "${symptoms.trim()}"`;
 
-    const geminiRes = await fetch(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey.trim()
-        },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            temperature: 0.3
-          }
-        })
+    const requestBody = JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        temperature: 0.3
       }
-    );
+    });
 
-    if (!geminiRes.ok) {
-      const errText = await geminiRes.text();
-      console.error('Gemini API Error:', geminiRes.status, errText);
-      return res.status(502).json({ error: 'Gemini API request failed', status: geminiRes.status });
+    // مفاتيح AQ. غالباً تكون مفاتيح Vertex AI Express Mode، بينما مفاتيح AIza تكون مفاتيح Gemini Developer API
+    const isVertexExpressKey = apiKey.startsWith('AQ.');
+
+    const endpoints = isVertexExpressKey
+      ? [
+          {
+            name: 'vertex-express-2.5-flash',
+            url: `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+            headers: { 'Content-Type': 'application/json' }
+          },
+          {
+            name: 'gemini-dev-query-key',
+            url: `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+            headers: { 'Content-Type': 'application/json' }
+          }
+        ]
+      : [
+          {
+            name: 'gemini-dev-header-key',
+            url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey
+            }
+          }
+        ];
+
+    let lastStatus = 502;
+    let lastErrorText = '';
+    let data = null;
+
+    for (const ep of endpoints) {
+      const geminiRes = await fetch(ep.url, {
+        method: 'POST',
+        headers: ep.headers,
+        body: requestBody
+      });
+
+      if (geminiRes.ok) {
+        data = await geminiRes.json();
+        break;
+      } else {
+        lastStatus = geminiRes.status;
+        lastErrorText = await geminiRes.text();
+        console.error(`Gemini API Error (${ep.name}):`, lastStatus, lastErrorText);
+      }
     }
 
-    const data = await geminiRes.json();
+    if (!data) {
+      return res.status(502).json({
+        error: 'Gemini API request failed',
+        status: lastStatus,
+        details: lastErrorText.slice(0, 500)
+      });
+    }
+
     const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
     const parsed = JSON.parse(cleaned);
@@ -81,6 +120,6 @@ ${specsList}
     return res.status(200).json(parsed);
   } catch (err) {
     console.error('Triage Handler Error:', err);
-    return res.status(500).json({ error: 'Internal Server Error' });
+    return res.status(500).json({ error: 'Internal Server Error', details: err.message });
   }
 }
