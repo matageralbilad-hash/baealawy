@@ -739,9 +739,6 @@
   <script>
 
     const STORAGE_KEY = 'goodcode_clinic_v2';
-    // ضع مفتاح Gemini API الخاص بك من Google AI Studio هنا لتفعيل الذكاء الاصطناعي السحابي
-    // إذا بقي فارغاً سيعمل المساعد الذكي تلقائياً بالمحرك المحلي المدمج بدون توقف
-    const GEMINI_API_KEY = '';
 
     function getTodayDate() {
       const d = new Date();
@@ -1515,7 +1512,7 @@
       return { minutes, etaClock };
     }
 
-    // ==================== AI TRIAGE ASSISTANT ====================
+    // ==================== AI TRIAGE ASSISTANT (VERCEL SERVERLESS + GEMINI) ====================
     function openTriageModal() {
       document.getElementById('triage-modal').classList.remove('hidden');
       document.getElementById('triage-symptom-input').focus();
@@ -1530,32 +1527,149 @@
     function localSymptomFallback(text) {
       const t = text.toLowerCase();
       const rules = [
-        { id: 'sp_dental', keys: ['ضرس', 'سن', 'أسنان', 'اسنان', 'لثة', 'لثه', 'تقويم', 'عصب', 'فم', 'تسوس'] },
-        { id: 'sp_peds', keys: ['طفل', 'ابني', 'بنتي', 'رضيع', 'مولود', 'تطعيم', 'أطفال', 'اطفال', 'صغير'] },
-        { id: 'sp_obgyn', keys: ['حمل', 'حامل', 'ولادة', 'دورة', 'نساء', 'رحم', 'جنين', 'سونار حمل'] },
-        { id: 'sp_ortho', keys: ['عظم', 'عظام', 'ركبة', 'ركبه', 'مفصل', 'مفاصل', 'كسر', 'ظهر', 'عمود', 'انزلاق', 'كتف'] },
-        { id: 'sp_derm', keys: ['جلد', 'بشرة', 'بشره', 'حكة', 'حكه', 'طفح', 'حبوب', 'شعر', 'ليزر', 'حساسية جلد', 'اكزيما'] },
-        { id: 'sp_eye', keys: ['عين', 'عيون', 'نظر', 'رؤية', 'رؤيه', 'دموع', 'احمرار العين', 'نظارة'] },
-        { id: 'sp_ent', keys: ['أذن', 'اذن', 'أنف', 'انف', 'حنجرة', 'حنجره', 'لوز', 'جيوب', 'سمع', 'زكام', 'حلق'] },
-        { id: 'sp_cardio', keys: ['قلب', 'صدر', 'خفقان', 'ضغط', 'سكر', 'سكري', 'باطنية', 'باطنيه', 'معدة', 'معده', 'قولون', 'دوخة', 'ضيق نفس'] },
-        { id: 'sp_lab', keys: ['تحليل', 'تحاليل', 'فحص دم', 'مختبر', 'هرمون', 'فيتامين'] },
-        { id: 'sp_radio', keys: ['أشعة', 'اشعة', 'اشعه', 'سونار', 'تصوير', 'رنين'] },
-        { id: 'sp_physio', keys: ['علاج طبيعي', 'تأهيل', 'تاهيل', 'شد عضلي', 'رقبة', 'رقبه', 'جلسات طبيعي'] },
-        { id: 'sp_gp', keys: ['جرح', 'طوارئ', 'حرق', 'إسعاف', 'اسعاف', 'تضميد', 'فحص عام', 'حرارة', 'سخونة', 'صداع', 'كحة', 'كحه'] }
+        {
+          id: 'sp_dental',
+          keys: ['ضرس', 'سن', 'أسنان', 'اسنان', 'لثة', 'لثه', 'تقويم', 'عصب', 'فم', 'تسوس'],
+          diagnosis: 'تشير الأعراض التي وصفتها غالباً إلى التهاب في عصب السن أو اللثة أو وجود تسوس عميق يسبب حساسية وألماً عند الأكل أو الشرب.',
+          advice: [
+            'تجنّب المشروبات شديدة البرودة أو السخونة والحلويات حتى فحص السن.',
+            'المضمضة بماء دافئ وملح خفيف لتهدئة اللثة مؤقتاً.',
+            'تجنّب المضغ على الجهة المصابة إلى حين مراجعة طبيب الأسنان.'
+          ],
+          reason: 'طبيب الأسنان سيجري فحصاً دقيقاً وأشعة سريعة لتحديد السبب وعلاجه جذرياً.'
+        },
+        {
+          id: 'sp_peds',
+          keys: ['طفل', 'ابني', 'بنتي', 'رضيع', 'مولود', 'تطعيم', 'أطفال', 'اطفال', 'صغير'],
+          diagnosis: 'قد تكون هذه الأعراض ناتجة عن عدوى فيروسية أو بكتيرية شائعة لدى الأطفال (مثل نزلات البرد أو التهاب الحلق)، وتتطلب تقييماً لطيفاً لمتابعة الحرارة والتنفس.',
+          advice: [
+            'الحرص على إعطاء الطفل سوائل دافئة وماء باستمرار لتجنب الجفاف.',
+            'استخدام كمادات ماء فاتر (وليس بارداً) لخفض الحرارة ومراقبتها.',
+            'إحضار دفتر التطعيمات وأي أدوية أخذها الطفل مؤخراً عند الزيارة.'
+          ],
+          reason: 'أخصائي طب الأطفال هو الأقدر على تقييم حالة الطفل بدقة وتحديد العلاج الآمن لعمره.'
+        },
+        {
+          id: 'sp_obgyn',
+          keys: ['حمل', 'حامل', 'ولادة', 'دورة', 'نساء', 'رحم', 'جنين', 'سونار حمل'],
+          diagnosis: 'تستدعي هذه الأعراض متابعة دقيقة للاطمئنان على صحتك واستقرار الحالة الهرمونية أو وضع الحمل عبر الفحص السريري والسونار.',
+          advice: [
+            'الالتزام بالراحة وتجنب المجهود البدني الشاق حتى موعد الفحص.',
+            'شرب كميات كافية من الماء وتسجيل مواعيد وتفاصيل الأعراض للطبيبة.',
+            'عدم تناول أي أدوية دون استشارة طبيبة النساء والتوليد.'
+          ],
+          reason: 'عيادة النساء والتوليد مجهزة بالسونار لمتابعة حالتك بأمان وخصوصية تامة.'
+        },
+        {
+          id: 'sp_ortho',
+          keys: ['عظم', 'عظام', 'ركبة', 'ركبه', 'مفصل', 'مفاصل', 'كسر', 'ظهر', 'عمود', 'انزلاق', 'كتف'],
+          diagnosis: 'غالباً ما ترتبط هذه الأعراض بإجهاد عضلي أو التهاب في المفاصل أو ضغط على فقرات الظهر، ويلزم تقييمها لمعرفة مدى الحاجة للأشعة أو العلاج الدوائي والطبيعي.',
+          advice: [
+            'تجنّب حمل الأوزان الثقيلة أو الحركات المفاجئة على المفصل المصاب.',
+            'إراحة المنطقة المصابة واستخدام كمادات دافئة أو باردة حسب وجود التورم.',
+            'الجلوس بوضعية مستقيمة ومريحة للظهر لحين الفحص.'
+          ],
+          reason: 'طبيب العظام والمفاصل سيفحص مدى الحركة ويحدد خطة العلاج المناسبة.'
+        },
+        {
+          id: 'sp_derm',
+          keys: ['جلد', 'بشرة', 'بشره', 'حكة', 'حكه', 'طفح', 'حبوب', 'شعر', 'ليزر', 'حساسية جلد', 'اكزيما'],
+          diagnosis: 'قد تشير الأعراض إلى تحسس جلدي أو التهاب موضعي أو جفاف وتهيج في البشرة، وهو أمر شائع يسهل علاجه بعد المعاينة المباشرة.',
+          advice: [
+            'تجنّب حك المنطقة المصابة أو استخدام كريمات وعطور غير موصوفة طبياً.',
+            'الحفاظ على نظافة وجفاف البشرة بلطف باستخدام ماء فاتر.',
+            'تذكّر أي طعام أو مستحضر جديد استُخدم مؤخراً لإخبار الطبيب به.'
+          ],
+          reason: 'المعاينة البصرية من طبيب الجلدية ضرورية لتمييز نوع الحالة ووصف الكريم المناسب.'
+        },
+        {
+          id: 'sp_eye',
+          keys: ['عين', 'عيون', 'نظر', 'رؤية', 'رؤيه', 'دموع', 'احمرار العين', 'نظارة'],
+          diagnosis: 'قد يكون السبب إجهاداً بصرياً أو جفافاً أو التهاباً في ملتحمة العين، ويفضل فحص العين مبكراً للحفاظ على سلامة النظر.',
+          advice: [
+            'تجنّب فرك العين تماماً لتفادي زيادة التهيج أو نقل العدوى.',
+            'تقليل التعرض للشاشات والإضاءة القوية حتى موعد الفحص.',
+            'عدم استخدام قطرات عينية عشوائية قبل استشارة الطبيب.'
+          ],
+          reason: 'عيادة العيون تتيح فحص النظر وقاع العين بدقة بأجهزة متخصصة.'
+        },
+        {
+          id: 'sp_ent',
+          keys: ['أذن', 'اذن', 'أنف', 'انف', 'حنجرة', 'حنجره', 'لوز', 'جيوب', 'سمع', 'زكام', 'حلق'],
+          diagnosis: 'تشير الشكوى غالباً إلى التهاب في الجيوب الأنفية أو اللوزتين أو الأذن الوسطى، وهي حالات تستجيب سريعاً للعلاج بعد الفحص بالمنظار الضوئي.',
+          advice: [
+            'الإكثار من السوائل الدافئة وتجنب التيارات الهوائية الباردة.',
+            'تجنّب إدخال أي أعواد أو أدوات لتنظيف الأذن.',
+            'الراحة وتجنب إجهاد الصوت إذا كان هناك ألم في الحلق.'
+          ],
+          reason: 'طبيب الأنف والأذن والحنجرة هو المختص بفحص هذه المنطقة بدقة.'
+        },
+        {
+          id: 'sp_cardio',
+          keys: ['قلب', 'صدر', 'خفقان', 'ضغط', 'سكر', 'سكري', 'باطنية', 'باطنيه', 'معدة', 'معده', 'قولون', 'دوخة', 'ضيق نفس'],
+          diagnosis: 'قد ترتبط هذه الأعراض باضطراب في ضغط الدم أو السكر أو إجهاد قلبي أو مشاكل في الجهاز الهضمي، ومن الضروري فحص العلامات الحيوية وتخطيط القلب للاطمئنان.',
+          advice: [
+            'الجلوس والراحة التامة وتجنب أي مجهود أو توتر حالياً.',
+            'قياس ضغط الدم أو السكر إن توفر جهاز في المنزل وتسجيل القراءة.',
+            'إذا كان هناك ألم شديد ومفاجئ في الصدر أو ضيق نفس حاد يرجى التوجه للطوارئ فوراً.'
+          ],
+          reason: 'استشاري الباطنية والقلب سيجري الفحص الشامل وتخطيط القلب اللازم لحالتك.'
+        },
+        {
+          id: 'sp_lab',
+          keys: ['تحليل', 'تحاليل', 'فحص دم', 'مختبر', 'هرمون', 'فيتامين'],
+          diagnosis: 'إجراء الفحوصات المخبرية الدورية أو المستهدفة خطوة أساسية لمعرفة مستويات الدم والفيتامينات والهرمونات بدقة.',
+          advice: [
+            'تأكد مما إذا كان التحليل المطلوب يحتاج صياماً (8 إلى 12 ساعة).',
+            'اشرب كمية مناسبة من الماء قبل سحب العينة.',
+            'أحضر ورقة التحاليل السابقة للمقارنة إن وجدت.'
+          ],
+          reason: 'قسم المختبر يوفر تحاليل شاملة ونتائج سريعة ودقيقة.'
+        },
+        {
+          id: 'sp_radio',
+          keys: ['أشعة', 'اشعة', 'اشعه', 'سونار', 'تصوير', 'رنين'],
+          diagnosis: 'التصوير بالأشعة أو السونار يساعد الطبيب على رؤية الأعضاء أو العظام بوضوح لتأكيد التشخيص السليم.',
+          advice: [
+            'أحضر طلب الطبيب وأي صور أشعة سابقة للمقارنة.',
+            'ارتدِ ملابس مريحة خالية من المعادن عند الحضور للأشعة.'
+          ],
+          reason: 'قسم الأشعة التشخيصية والسونار جاهز لخدمتك بنتائج فورية.'
+        },
+        {
+          id: 'sp_physio',
+          keys: ['علاج طبيعي', 'تأهيل', 'تاهيل', 'شد عضلي', 'رقبة', 'رقبه', 'جلسات طبيعي'],
+          diagnosis: 'تشير الحالة غالباً إلى شد عضلي أو تيبّس يحتاج إلى جلسات تأهيل حركي وتمارين علاجية مدروسة لتخفيف الألم واستعادة المرونة.',
+          advice: [
+            'تجنّب الحركات القاسية أو المفاجئة على العضلة المشدودة.',
+            'استخدم كمادات دافئة لمدة 15 دقيقة لتخفيف التصلب مؤقتاً.'
+          ],
+          reason: 'أخصائي العلاج الطبيعي سيضع لك برنامج جلسات مناسب لحالتك.'
+        },
+        {
+          id: 'sp_gp',
+          keys: ['جرح', 'طوارئ', 'حرق', 'إسعاف', 'اسعاف', 'تضميد', 'فحص عام', 'حرارة', 'سخونة', 'صداع', 'كحة', 'كحه'],
+          diagnosis: 'تتطلب حالتك فحصاً طبياً عاماً سريعاً لتقييم العلامات الحيوية وتقديم الإسعاف أو العلاج الأولي المناسب.',
+          advice: [
+            'حافظ على الهدوء وشرب الماء بانتظام.',
+            'لا تؤخر زيارة العيادة إذا زادت حدة الأعراض أو استمرت الحرارة.'
+          ],
+          reason: 'قسم الطب العام والطوارئ السريعة هو نقطة البداية الأسرع لفحص حالتك.'
+        }
       ];
       for (const r of rules) {
         if (r.keys.some(k => t.includes(k))) {
-          return {
-            specialtyId: r.id,
-            reason: 'بناءً على الأعراض التي ذكرتها، هذا هو التخصص الأنسب لفحص حالتك بدقة في عيادة قود كود.',
-            tip: 'يُفضل إحضار أي تقارير أو أدوية سابقة معك عند حضورك للعيادة.'
-          };
+          return { specialtyId: r.id, diagnosis: r.diagnosis, advice: r.advice, reason: r.reason };
         }
       }
       return {
         specialtyId: 'sp_gp',
-        reason: 'ننصح بالبدء بقسم الطب العام لإجراء فحص أولي شامل وتوجيهك بدقة إذا احتجت لتخصص فرعي.',
-        tip: 'سجّل موعدك الآن لتدخل مباشرة دون انتظار.'
+        diagnosis: 'الأعراض التي ذكرتها تحتاج إلى تقييم سريري مبدئي شامل لمعرفة السبب الدقيق وتوجيهك للخطة العلاجية المناسبة.',
+        advice: [
+          'سجّل متى بدأت الأعراض وهل تزداد في أوقات معينة.',
+          'أحضر قائمة بأي أدوية تتناولها حالياً عند مراجعة الطبيب.'
+        ],
+        reason: 'ننصح بالبدء بقسم الطب العام لإجراء فحص أولي شامل.'
       };
     }
 
@@ -1570,43 +1684,31 @@
       }
 
       btn.disabled = true;
-      btn.innerHTML = '<span>⏳ جاري التحليل الذكي...</span>';
+      btn.innerHTML = '<span>⏳ جاري التشخيص الأولي والتحليل الذكي...</span>';
 
       let recommendation = null;
       let usedGemini = false;
 
-      if (GEMINI_API_KEY && GEMINI_API_KEY.trim().length > 10) {
-        try {
-          const specsSummary = appState.specialties.map(s => `${s.id}: ${s.name}`).join('\n');
-          const prompt = `أنت مساعد توجيه طبي لعيادة قود كود. اقرأ شكوى المريض واختر أنسب تخصص من القائمة التالية فقط، وأرجع JSON صالح بدون أي نص إضافي بالشكل التالي:
-{"specialtyId":"...","reason":"سبب مختصر وواضح بالعربية في جملة واحدة","tip":"نصيحة تحضيرية سريعة قبل الزيارة"}
+      // استدعاء ملف الخادم الآمن على Vercel (/api/triage) الذي يقرأ GEMINI_API_KEY من Environment Variables
+      try {
+        const res = await fetch('/api/triage', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            symptoms: input,
+            specialties: appState.specialties.map(s => ({ id: s.id, name: s.name }))
+          })
+        });
 
-قائمة التخصصات المتاحة:
-${specsSummary}
-
-شكوى المريض: "${input}"`;
-
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY.trim()}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
-            })
-          });
-
-          if (res.ok) {
-            const data = await res.json();
-            const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-            const parsed = JSON.parse(rawText);
-            if (parsed && parsed.specialtyId && appState.specialties.some(s => s.id === parsed.specialtyId)) {
-              recommendation = parsed;
-              usedGemini = true;
-            }
+        if (res.ok) {
+          const parsed = await res.json();
+          if (parsed && parsed.specialtyId && appState.specialties.some(s => s.id === parsed.specialtyId)) {
+            recommendation = parsed;
+            usedGemini = true;
           }
-        } catch (err) {
-          console.warn('Gemini fallback triggered:', err);
         }
+      } catch (err) {
+        console.warn('Serverless /api/triage unavailable locally, using smart fallback:', err);
       }
 
       if (!recommendation) {
@@ -1616,28 +1718,61 @@ ${specsSummary}
       const sp = appState.specialties.find(s => s.id === recommendation.specialtyId) || appState.specialties[0];
       const docs = appState.doctors.filter(d => d.specialtyId === sp.id);
       const doc = docs[0] || appState.doctors[0];
+      const adviceItems = Array.isArray(recommendation.advice)
+        ? recommendation.advice
+        : (recommendation.tip ? [recommendation.tip] : []);
 
       box.innerHTML = `
         <div class="flex items-center justify-between">
           <span class="text-xs font-extrabold text-tealmed-600 dark:text-gold-400">
-            ${usedGemini ? '✨ توجيه ذكي عبر Gemini AI' : '🤖 التوجيه الذكي الفوري'}
+            ${usedGemini ? '✨ تحليل وتشخيص أولي عبر Gemini AI' : '🤖 التقييم والتوجيه الذكي الفوري'}
           </span>
           <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[10px] font-extrabold">متاح للحجز</span>
         </div>
-        <div class="flex items-center gap-3 pt-1">
-          <div class="w-12 h-12 rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-2xl shrink-0">${sp.icon}</div>
-          <div>
-            <h4 class="text-sm sm:text-base font-black text-navy-900 dark:text-white">${sp.name}</h4>
-            <p class="text-xs font-bold text-slate-600 dark:text-slate-300">الطبيب المقترح: ${doc.name} (${formatYER(doc.fee)})</p>
+
+        <!-- 1. التشخيص الطبي الأولي السريع -->
+        <div class="bg-white dark:bg-navy-900 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-700 space-y-1.5">
+          <div class="text-xs font-black text-navy-900 dark:text-white flex items-center gap-1.5">
+            <span>🩺</span>
+            <span>التشخيص الطبي الأولي (وصف الحالة):</span>
           </div>
+          <p class="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">${recommendation.diagnosis || recommendation.reason}</p>
         </div>
-        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed bg-white dark:bg-navy-900 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700">
-          ${recommendation.reason}
-          ${recommendation.tip ? '<br/><span class="text-tealmed-600 dark:text-gold-400 font-bold">💡 ' + recommendation.tip + '</span>' : ''}
-        </p>
-        <button onclick="closeTriageModal(); startBookingWithDoctor('${sp.id}', '${doc.id}')" class="w-full py-3 rounded-xl bg-medical-gradient text-white font-extrabold text-xs sm:text-sm shadow-teal-glow hover:opacity-95 transition">
-          احجز الآن عند ${doc.name} ←
-        </button>
+
+        <!-- 2. ملاحظة طبية هامة تحت التشخيص مباشرة -->
+        <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300/70 dark:border-amber-700/50 text-[11px] font-bold text-amber-900 dark:text-amber-200 leading-relaxed flex items-start gap-2">
+          <span class="text-sm shrink-0">⚠️</span>
+          <span>ملاحظة طبية هامة: هذا تقييم أولي سريع بالذكاء الاصطناعي للتوضيح فقط ولا يُعد تشخيصاً نهائياً؛ الأفضل والأسلم لصحتك مراجعة الطبيب المختص للفحص السريري الدقيق وتأكيد العلاج المناسب.</span>
+        </div>
+
+        <!-- 3. نصائح وإرشادات سريعة -->
+        ${adviceItems.length ? `
+        <div class="bg-white dark:bg-navy-900 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-700 space-y-1.5">
+          <div class="text-xs font-black text-tealmed-600 dark:text-tealmed-500 flex items-center gap-1.5">
+            <span>💡</span>
+            <span>نصائح سريعة حتى موعد الطبيب:</span>
+          </div>
+          <ul class="text-xs text-slate-600 dark:text-slate-300 space-y-1 list-disc pr-4">
+            ${adviceItems.map(item => `<li>${item}</li>`).join('')}
+          </ul>
+        </div>
+        ` : ''}
+
+        <!-- 4. التوجيه للتخصص والطبيب المناسب -->
+        <div class="bg-teal-50/70 dark:bg-teal-950/30 p-3.5 rounded-2xl border border-tealmed-500/35 space-y-3">
+          <div class="text-[11px] font-extrabold text-tealmed-600 dark:text-tealmed-500">التخصص والطبيب الموصى بهما لك:</div>
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-white dark:bg-navy-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-2xl shrink-0">${sp.icon}</div>
+            <div>
+              <h4 class="text-sm sm:text-base font-black text-navy-900 dark:text-white">${sp.name}</h4>
+              <p class="text-xs font-bold text-slate-600 dark:text-slate-300">الطبيب المقترح: ${doc.name} (${formatYER(doc.fee)})</p>
+              ${recommendation.reason ? `<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${recommendation.reason}</p>` : ''}
+            </div>
+          </div>
+          <button onclick="closeTriageModal(); startBookingWithDoctor('${sp.id}', '${doc.id}')" class="w-full py-3 rounded-xl bg-medical-gradient text-white font-extrabold text-xs sm:text-sm shadow-teal-glow hover:opacity-95 transition">
+            احجز موعدك الآن عند ${doc.name} ←
+          </button>
+        </div>
       `;
       box.classList.remove('hidden');
 
