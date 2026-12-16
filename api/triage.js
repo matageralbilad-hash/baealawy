@@ -57,26 +57,25 @@ ${specsList}
       }
     });
 
-    // مفاتيح AQ. غالباً تكون مفاتيح Vertex AI Express Mode، بينما مفاتيح AIza تكون مفاتيح Gemini Developer API
     const isVertexExpressKey = apiKey.startsWith('AQ.');
 
     const endpoints = isVertexExpressKey
       ? [
           {
-            name: 'vertex-express-2.5-flash',
-            url: `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+            name: 'gemini-dev-query-key-3.5-lite',
+            url: `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`,
             headers: { 'Content-Type': 'application/json' }
           },
           {
-            name: 'gemini-dev-query-key',
-            url: `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+            name: 'vertex-express-3.5-lite',
+            url: `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`,
             headers: { 'Content-Type': 'application/json' }
           }
         ]
       : [
           {
-            name: 'gemini-dev-header-key',
-            url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+            name: 'gemini-dev-header-key-3.5-lite',
+            url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
             headers: {
               'Content-Type': 'application/json',
               'x-goog-api-key': apiKey
