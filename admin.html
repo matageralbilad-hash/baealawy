@@ -839,6 +839,25 @@
       // محرك توقع وقت الدخول الذكي (يعمل تلقائياً في الخلفية)
       if (newStatus === 'in_progress') {
         apt.startedAt = Date.now();
+
+        // تنبيه المريض التالي في الدور تلقائياً عبر واتساب
+        const nextApt = appState.appointments.find(
+          a => a.doctorId === apt.doctorId && a.id !== apt.id && (a.status === 'arrived' || a.status === 'waiting')
+        );
+        if (nextApt) {
+          const nextDoc = appState.doctors.find(d => d.id === apt.doctorId);
+          fetch('/api/notify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              type: 'turn',
+              phone: nextApt.patientPhone,
+              name: nextApt.patientName,
+              ticketId: nextApt.id,
+              doctor: nextDoc ? nextDoc.name : 'الطبيب'
+            })
+          }).catch(() => {});
+        }
       } else if (newStatus === 'completed') {
         apt.endedAt = Date.now();
         if (apt.startedAt) {

@@ -1275,6 +1275,21 @@
 
       appState.appointments.push(newApt);
       saveState();
+
+      // إرسال تأكيد الحجز تلقائياً عبر واتساب (Vercel Serverless + Meta Cloud API)
+      fetch('/api/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'booking',
+          phone: phone,
+          name: name,
+          ticketId: ticketId,
+          doctor: doc.name,
+          time: `${bookingDraft.date} الساعة ${bookingDraft.timeSlot}`
+        })
+      }).catch(() => {});
+
       bookingDraft.lastCreatedTicketId = ticketId;
       bookingDraft.lastCreatedSpecialtyId = sp.id;
       bookingDraft.lastCreatedDoctorId = doc.id;
